@@ -47,7 +47,7 @@ func (a *Analyzer) GetURLs() []*URL {
 			}
 
 			// decode any escapes in the URL
-			match.URL = DecodeString(match.URL)
+			match.URL = Unescape(match.URL)
 
 			// an empty slice is easier to deal with than null, e.g when using jq
 			if match.QueryParams == nil {

@@ -74,7 +74,7 @@ func awsMatcher() SecretMatcher {
 			if strings.Contains(k, "secret") {
 				// TODO: check format of value
 				// TODO: think of a way to handle multiple secrets in the same object?
-				data["secret"] = DecodeString(o.GetStringI(k, ""))
+				data["secret"] = Unescape(o.GetStringI(k, ""))
 				break
 			}
 		}

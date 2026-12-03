@@ -187,7 +187,12 @@ func (s *stringLexer) String() string {
 //   foo\075bar -> foo=bar // Octal escape
 //   foo\"bar -> foo"bar // Single character escapes
 func DecodeString(in string) string {
-	in = dequote(in)
+	return Unescape(dequote(in))
+}
+
+// Unescape converts the escape sequences DecodeString does, in a string that
+// has no surrounding quotes: a quote at either end is part of the value.
+func Unescape(in string) string {
 	l := newStringLexer(in)
 
 	validHex := "0123456789abcdefABCDEF"

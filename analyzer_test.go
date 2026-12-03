@@ -90,3 +90,27 @@ func TestAnalyzerTemplateLiteralSecrets(t *testing.T) {
 		t.Errorf("Expected secret kind to be AWSAccessKey; got %s", secrets[0].Kind)
 	}
 }
+
+func TestAnalyzerKeepsQuotesInsideURLs(t *testing.T) {
+	cases := map[string]string{
+		"fetch(`/api/search?q='foo'`)":  "/api/search?q='foo'",
+		`fetch("/api/search?q='foo'")`:  "/api/search?q='foo'",
+		"fetch(`/api/items/${id}/'x'`)": "/api/items/EXPR/'x'",
+		`fetch("/api/a\u002Fb?q='c'")`:  "/api/a/b?q='c'",
+	}
+	for js, expected := range cases {
+		found := false
+		for _, u := range NewAnalyzer([]byte(js)).GetURLs() {
+			if u.Type != "fetch" {
+				continue
+			}
+			found = true
+			if u.URL != expected {
+				t.Errorf("want %s for %s; have %s", expected, js, u.URL)
+			}
+		}
+		if !found {
+			t.Errorf("no fetch URL found for %s", js)
+		}
+	}
+}

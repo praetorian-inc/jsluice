@@ -252,9 +252,11 @@ func (n *Node) AsGoType() any {
 		return nil
 	}
 
-	switch n.Type() {
-	case "string", "template_string":
+	if n.IsStringLiteral() {
 		return n.DecodedString()
+	}
+
+	switch n.Type() {
 	case "number":
 		return n.AsNumber()
 	case "object":
@@ -287,7 +289,7 @@ func (n *Node) AsMap() map[string]any {
 			continue
 		}
 
-		key := DecodeString(pair.ChildByFieldName("key").RawString())
+		key := Unescape(pair.ChildByFieldName("key").RawString())
 		value := pair.ChildByFieldName("value").AsGoType()
 
 		out[key] = value
@@ -474,11 +476,24 @@ func (n *Node) QueryMulti(query string, fn func(QueryResult)) {
 	}
 }
 
-// IsStringLiteral returns true for quoted strings and template literals.
-// Minifiers emit template literals for plain strings, so anything that
-// accepts one must accept the other.
+// IsStringLiteral returns true for quoted strings and for template literals
+// with no substitutions. Minifiers emit template literals for plain strings,
+// so anything that accepts one must accept the other. A template literal with
+// a substitution has no constant value; see IsStringy and CollapsedString.
 func (n *Node) IsStringLiteral() bool {
-	return n.Type() == "string" || n.Type() == "template_string"
+	switch n.Type() {
+	case "string":
+		return true
+	case "template_string":
+		for _, part := range n.NamedChildren() {
+			if part.Type() == "template_substitution" {
+				return false
+			}
+		}
+		return true
+	default:
+		return false
+	}
 }
 
 // IsStringy returns true if a Node is a string
@@ -508,9 +523,12 @@ func (n *Node) CaptureName() string {
 	return n.captureName
 }
 
-// dequote removes surround quotes from the provided string
+// dequote removes the one pair of quotes surrounding the provided string
 func dequote(in string) string {
-	return strings.Trim(in, "'\"`")
+	if len(in) < 2 || in[0] != in[len(in)-1] || !strings.ContainsRune("'\"`", rune(in[0])) {
+		return in
+	}
+	return in[1 : len(in)-1]
 }
 
 // PrintTree returns a string representation of the syntax tree
